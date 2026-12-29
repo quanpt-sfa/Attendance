@@ -1438,6 +1438,7 @@
             document.getElementById('className').value = classData?.class_name || '';
             document.getElementById('classRoom').value = classData?.room || '';
             document.getElementById('startDate').value = classData?.start_date || '';
+            document.getElementById('startDate').dataset.originalDate = classData?.start_date || '';
             document.getElementById('numSessions').value = classData?.num_sessions || 10;
             document.getElementById('sessionInterval').value = classData?.session_interval || 7;
             document.getElementById('startPeriod').value = classData?.default_start_period || 1;
@@ -1468,6 +1469,11 @@
                 is_conference: document.getElementById('isConference').checked ? 1 : 0,
                 google_sheet_url: document.getElementById('googleSheetUrl').value.trim()
             };
+
+            if (isEdit && data.start_date !== document.getElementById('startDate').dataset.originalDate &&
+                !confirm('Thay đổi ngày bắt đầu sẽ dời ngày của tất cả buổi học hiện có, kể cả buổi đã điểm danh. Tiếp tục?')) {
+                return;
+            }
 
             let result;
             if (isEdit) {
