@@ -189,6 +189,8 @@ Dùng launcher Python canonical, có thể chọn port:
 
 Sau khi `Setup-TTS.bat` đã hoàn tất một lần, việc tạo và phát giọng tên sinh viên không cần Internet. Khi thêm, import hoặc cập nhật sinh viên thành công, server sẽ precache tên trong background. Lúc Random Picker gọi một sinh viên từ database, server trả WAV local; cache hit không chạy Piper lần nữa.
 
+Khi sửa ngày bắt đầu của lớp, tất cả buổi học hiện có được dời cùng số ngày, kể cả buổi đã điểm danh; dữ liệu điểm danh và khoảng cách giữa các buổi được giữ nguyên. Nếu lớp liên kết Google Sheet, hãy đồng bộ lại sau khi thay đổi.
+
 Các dữ liệu local sau không được commit lên Git:
 
 ```text

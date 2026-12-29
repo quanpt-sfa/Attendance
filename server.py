@@ -605,18 +605,22 @@ class AttendanceHandler(SimpleHTTPRequestHandler):
     
     def update_class(self, class_id):
         """Cập nhật lớp"""
+        conn = None
         try:
             class_id = unquote(class_id)
             data = self.get_post_data()
             now = datetime.now().isoformat()
             
             conn = sqlite3.connect(DB_FILE)
+            conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             
             # Fetch existing class first
-            cursor.execute('SELECT * FROM classes WHERE class_id = ?', (class_id,))
-            if not cursor.fetchone():
+            cursor.execute('SELECT start_date FROM classes WHERE class_id = ?', (class_id,))
+            existing_class = cursor.fetchone()
+            if not existing_class:
                 conn.close()
+                conn = None
                 self.send_error_json('Không tìm thấy lớp học', 404)
                 return
             
@@ -653,6 +657,33 @@ class AttendanceHandler(SimpleHTTPRequestHandler):
                                 return
                 fields.append('google_sheet_url = ?')
                 values.append(sheet_url)
+
+            if 'start_date' in data and data['start_date'] != (existing_class[0] or ''):
+                new_date = data['start_date']
+                cursor.execute(
+                    'SELECT session_id, session_date FROM sessions WHERE class_id = ? ORDER BY session_number',
+                    (class_id,)
+                )
+                sessions = cursor.fetchall()
+                if not new_date and sessions:
+                    self.send_error_json('Không thể xóa ngày bắt đầu khi lớp đã có buổi học', 400)
+                    return
+                try:
+                    new_start = datetime.strptime(new_date, '%Y-%m-%d') if new_date else None
+                    old_date = existing_class[0] or (sessions[0][1] if sessions else None)
+                    old_start = datetime.strptime(old_date, '%Y-%m-%d') if old_date else None
+                    if new_start and old_start:
+                        offset = new_start - old_start
+                        updates = [
+                            ((datetime.strptime(date, '%Y-%m-%d') + offset).strftime('%Y-%m-%d'), session_id)
+                            for session_id, date in sessions
+                        ]
+                        cursor.executemany('UPDATE sessions SET session_date = ? WHERE session_id = ?', updates)
+                except (ValueError, TypeError, OverflowError):
+                    self.send_error_json('Ngày bắt đầu hoặc ngày buổi học không hợp lệ', 400)
+                    return
+                fields.append('start_date = ?')
+                values.append(new_date)
                 
             fields.append('updated_at = ?')
             values.append(now)
@@ -662,11 +693,13 @@ class AttendanceHandler(SimpleHTTPRequestHandler):
             cursor.execute(sql, values)
             
             conn.commit()
-            conn.close()
             
             self.send_json({'success': True})
         except Exception as e:
             self.send_error_json(str(e), 500)
+        finally:
+            if conn is not None:
+                conn.close()
     
     def delete_class(self, class_id):
         """Xóa lớp và tất cả dữ liệu liên quan"""
